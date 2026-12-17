@@ -31,18 +31,25 @@ def _parse_args(x):
     x = x.replace("'", '"')
     tmp = re.split(r"\s", x)
     key = key_lkup.get(tmp[0])
+    # The operator is the second token. Only look there (and at the key, for geometry),
+    # so that a value such as "Nullarbor", "not-recorded" or "inhs" is never mistaken
+    # for an operator.
+    op = tmp[1] if len(tmp) > 1 else ""
+    rest = " ".join(tmp[1:])
     # check special predicates
-    if re.search(r"Null|NULL|null", x):
+    if re.fullmatch(r"(is\s+)?((not|!)\s*)?(Null|NULL|null)", rest):
         pred_type = "isNull"
-        if re.search(r"not|\!", x):
+        if re.search(r"not|\!", rest):
             pred_type = "isNotNull"
         return {"type": pred_type, "parameter": key}
-    if re.search(r"\s+not|\!", x):
-        return {"type": "not", "predicate": _parse_args(re.sub(r"not\s*|\!\s*", "", x))}
-    if re.match("geometry", x):
+    if op == "not" or op.startswith("!"):
+        # drop only the negation marker, leave the rest (including the value) untouched
+        remaining = tmp[2:] if op == "not" else [op[1:]] + tmp[2:]
+        return {"type": "not", "predicate": _parse_args(" ".join([tmp[0]] + remaining))}
+    if tmp[0] == "geometry":
         geometry = re.search("(POLY|MULTIPOLY).+", x, re.IGNORECASE).group()
         return {"type": "within", "geometry": geometry}
-    if re.search(r"\s+in", x):
+    if re.match(r"in(\[|$)", op):
         value_list = re.search(r"\[.*\]", x)
         if not value_list:
             raise ValueError(
