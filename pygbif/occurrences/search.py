@@ -6,6 +6,9 @@ from pygbif.gbifutils import gbif_baseurl, bool2str, requests_argset, gbif_GET
 # Sentinel value to detect if user explicitly provided checklistKey
 _DEFAULT_CHECKLIST = object()
 
+# GBIF returns at most this many records per occurrence search request
+MAX_SEARCH_LIMIT = 300
+
 
 def search(
     taxonKey=None,
@@ -133,7 +136,10 @@ def search(
        ``fields = ['name','latitude','elevation']``.
     :param mediatype: [str] Media type. Default is ``NULL``, so no filtering on mediatype. Options:
        ``NULL``, ``MovingImage``, ``Sound``, and ``StillImage``
-    :param limit: [int] Number of results to return. Default: ``300``
+    :param limit: [int] Number of results to return. Default: ``300``, which is also the
+       maximum GBIF returns per request; a larger value gives a warning and is capped at 300.
+       To retrieve more, page with ``offset`` (``offset + limit`` cannot exceed 100,001) or, for
+       large or complete result sets, use :func:`~pygbif.occurrences.download`
     :param offset: [int] Record to start at. Default: ``0``
     :param facet: [str] a character vector of length 1 or greater
     :param establishmentMeans: [str] EstablishmentMeans, possible values include: INTRODUCED,
@@ -384,6 +390,16 @@ def search(
             stacklevel=2
         )
     
+    if isinstance(limit, (int, float)) and limit > MAX_SEARCH_LIMIT:
+        warnings.warn(
+            "GBIF returns at most %d records per occurrence search request, so limit=%s "
+            "will not return more than that. To get more records, page with offset "
+            "(up to 100,000 records in total) or, for large or complete result sets, "
+            "use occurrences.download()." % (MAX_SEARCH_LIMIT, limit),
+            UserWarning,
+            stacklevel=2,
+        )
+
     url = gbif_baseurl + "occurrence/search"
     args = {
         "taxonKey": taxonKey,

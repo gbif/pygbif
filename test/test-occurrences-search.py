@@ -94,3 +94,30 @@ def test_search_numeric_key_explicit_checklistKey_no_warning():
         relevant_warnings = [warning for warning in w if "Numeric taxonomy keys" in str(warning.message)]
         assert len(relevant_warnings) == 0
         assert "dict" == res.__class__.__name__
+
+
+def _search_with_mocked_request(**kwargs):
+    """call occurrences.search without touching the network; returns the warnings it raised"""
+    from unittest import mock
+
+    with mock.patch("pygbif.occurrences.search.gbif_GET", return_value={}) as get:
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            occurrences.search(**kwargs)
+    return [x for x in w if "occurrences.download" in str(x.message)], get
+
+
+def test_search_limit_above_300_warns_and_points_to_download():
+    "occurrences.search - limit above the 300 per request maximum warns"
+    relevant, get = _search_with_mocked_request(limit=1000)
+    assert len(relevant) == 1
+    assert issubclass(relevant[0].category, UserWarning)
+    assert "300" in str(relevant[0].message)
+    assert get.call_count == 1  # the request is still made, as before
+
+
+def test_search_default_limit_and_limit_300_do_not_warn():
+    "occurrences.search - limits up to 300 do not warn"
+    for kwargs in ({}, {"limit": 300}, {"limit": 20}):
+        relevant, _ = _search_with_mocked_request(**kwargs)
+        assert relevant == []
