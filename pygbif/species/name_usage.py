@@ -1,6 +1,12 @@
 import warnings
 
+from requests import HTTPError
+
 from pygbif.gbifutils import check_data, len2, gbif_baseurl, gbif_GET
+
+
+class VerbatimNotFoundError(HTTPError):
+    """No publisher-supplied record was found for the requested taxon key."""
 
 
 def name_usage(
@@ -52,6 +58,10 @@ def name_usage(
     :param shortname: [str] A short name..need more info on this?
     :param limit: [fixnum] Number of records to return. Default: ``100``. Maximum: ``1000``. (optional)
     :param offset: [fixnum] Record number to start at. (optional)
+
+    :raises pygbif.species.VerbatimNotFoundError: If no verbatim record is found
+        for the requested key. GBIF Backbone taxa have no verbatim record; use
+        the key from the source checklist for the original publisher data.
 
     References: See http://www.gbif.org/developer/species#nameUsages for details
 
@@ -162,5 +172,20 @@ def name_usage_fetch(x, key, shortname, uuid, args, **kwargs):
                 if x == "root":
                     url = gbif_baseurl + "species/%s/%s" % (uuid, shortname)
 
-    res = gbif_GET(url, args, **kwargs)
-    return res
+    try:
+        return gbif_GET(url, args, **kwargs)
+    except HTTPError as err:
+        if (
+            x == "verbatim"
+            and err.response is not None
+            and err.response.status_code == 404
+        ):
+            raise VerbatimNotFoundError(
+                f"No verbatim record was found for taxon key {key}. "
+                "Check the key: GBIF Backbone taxa have no verbatim record. "
+                "Use a taxon key from the source checklist for the publisher's data. "
+                f"({err})",
+                request=err.request,
+                response=err.response,
+            ) from err
+        raise
