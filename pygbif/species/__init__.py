@@ -18,6 +18,6 @@ will give back as a first result the correct name
 from .name_suggest import name_suggest
 from .name_backbone import name_backbone
 from .name_lookup import name_lookup
-from .name_usage import name_usage
+from .name_usage import VerbatimNotFoundError, name_usage
 from .gbif_to_col import gbif_to_col
 from .name_parser import name_parser
