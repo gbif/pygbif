@@ -63,6 +63,7 @@ Modules
    modules/occurrence
    modules/registry
    modules/species
+   modules/taxon
    modules/maps
    modules/utils
    modules/literature
@@ -80,6 +81,9 @@ Modules
 
 :doc:`modules/species`
     The species module: including name search, lookup, suggest, usage, and backbone search.
+
+:doc:`modules/taxon`
+    Search names and explore the classification of a taxon in a specific checklist.
 
 :doc:`modules/maps`
     The maps module: including map.
