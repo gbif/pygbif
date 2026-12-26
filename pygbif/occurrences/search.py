@@ -1,10 +1,19 @@
 import re
 import warnings
+from collections.abc import Collection
+from numbers import Integral
 
 from pygbif.gbifutils import gbif_baseurl, bool2str, requests_argset, gbif_GET
 
 # Sentinel value to detect if user explicitly provided checklistKey
 _DEFAULT_CHECKLIST = object()
+
+
+def _has_numeric_key(value):
+    """Recognize Backbone integers in both single and repeated search filters."""
+    if isinstance(value, Collection) and not isinstance(value, (str, bytes)):
+        return any(isinstance(key, Integral) for key in value)
+    return isinstance(value, Integral)
 
 
 def search(
@@ -124,8 +133,8 @@ def search(
     :param checklistKey: [str] This determines which taxonomy will be used for the search
        in conjunction with other taxon keys or scientificName. Defaults to the Catalogue of Life (COL)
        checklist (7ddf754f-d193-4cc9-b351-99906754a03b). Set to ``None`` to use the GBIF backbone taxonomy.
-       Note: If you provide numeric (integer) taxonomy keys without explicitly setting checklistKey,
-       the function will automatically switch to GBIF backbone taxonomy and issue a deprecation warning,
+       Note: If you provide integer taxonomy keys, singly or in a list, without setting
+       checklistKey, the function switches to the GBIF backbone and issues a deprecation warning,
        as numeric keys are from the older GBIF backbone. Use pygbif.species.gbif_to_col() to migrate
        your keys to COL alphanumeric format.
     :param fields: [str] Default (``all``) returns all fields. ``minimal`` returns just taxon name,
@@ -367,13 +376,20 @@ def search(
         checklistKey = "7ddf754f-d193-4cc9-b351-99906754a03b"  # Default to COL
     else:
         user_provided_checklistkey = True
-    
-    # Check if any taxonomy keys are numeric (integers)
-    # If so and user didn't explicitly provide checklistKey, switch to GBIF Backbone
-    taxonomy_keys = [taxonKey, kingdomKey, phylumKey, classKey, orderKey, familyKey, genusKey, subgenusKey]
-    has_numeric_key = any(isinstance(k, int) for k in taxonomy_keys if k is not None)
-    
-    if has_numeric_key and not user_provided_checklistkey:
+
+    taxonomy_keys = [
+        taxonKey,
+        kingdomKey,
+        phylumKey,
+        classKey,
+        orderKey,
+        familyKey,
+        genusKey,
+        subgenusKey,
+    ]
+    if not user_provided_checklistkey and any(
+        _has_numeric_key(key) for key in taxonomy_keys
+    ):
         # Automatically switch to GBIF Backbone for numeric keys
         checklistKey = None
         warnings.warn(
@@ -381,9 +397,9 @@ def search(
             "GBIF Backbone taxonomy is outdated. Please migrate to COL Extended Release with alphanumeric keys. "
             "Use pygbif.species.gbif_to_col() to convert your numeric GBIF keys to COL alphanumeric keys.",
             DeprecationWarning,
-            stacklevel=2
+            stacklevel=2,
         )
-    
+
     url = gbif_baseurl + "occurrence/search"
     args = {
         "taxonKey": taxonKey,

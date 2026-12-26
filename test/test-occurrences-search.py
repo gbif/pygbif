@@ -1,6 +1,11 @@
 """Tests for occurrences module - search methods"""
+
 import vcr
 import warnings
+from unittest.mock import patch
+
+import numpy as np
+import pytest
 import pygbif
 from pygbif import occurrences
 
@@ -94,3 +99,39 @@ def test_search_numeric_key_explicit_checklistKey_no_warning():
         relevant_warnings = [warning for warning in w if "Numeric taxonomy keys" in str(warning.message)]
         assert len(relevant_warnings) == 0
         assert "dict" == res.__class__.__name__
+
+
+def _search_params(**kwargs):
+    with patch("requests.get") as get:
+        get.return_value.headers = {"content-type": "application/json"}
+        occurrences.search(**kwargs)
+        return get.call_args[1]["params"]
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        {"taxonKey": [5231190]},
+        {"taxonKey": [5231190, 2977832]},
+        {"familyKey": (123, 456)},
+        {"genusKey": np.int64(123)},
+        {"taxonKey": np.array([5231190, 2977832])},
+    ],
+)
+def test_search_numeric_taxonomy_filters(filters):
+    with pytest.warns(DeprecationWarning, match="Numeric taxonomy keys") as caught:
+        params = _search_params(**filters)
+    assert len(caught) == 1
+    assert params["checklistKey"] is None
+    for key, values in filters.items():
+        np.testing.assert_array_equal(params[key], values)
+
+
+def test_search_lists_respect_string_keys_and_explicit_checklists():
+    col = "7ddf754f-d193-4cc9-b351-99906754a03b"
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        assert _search_params(taxonKey=["5TYZ9", "123"])["checklistKey"] == col
+        for checklist in (col, None):
+            params = _search_params(taxonKey=[5231190], checklistKey=checklist)
+            assert params["checklistKey"] == checklist
