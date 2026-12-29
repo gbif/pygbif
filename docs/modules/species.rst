@@ -7,6 +7,7 @@ species module
 species module API:
 
 * `name_backbone`
+* `name_backbone_batch`
 * `name_suggest`
 * `name_usage`
 * `name_lookup`
@@ -27,6 +28,7 @@ species API
    :noindex:
 
 .. automethod:: species.name_backbone
+.. automethod:: species.name_backbone_batch
 .. automethod:: species.name_suggest
 .. automethod:: species.name_lookup
 .. automethod:: species.name_usage
