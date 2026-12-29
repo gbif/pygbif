@@ -2,6 +2,7 @@
 GBIF taxonomic names APIs methods
 
 * `name_backbone`: Lookup names in the GBIF backbone taxonomy
+* `name_backbone_batch`: Match a list of names or taxon identifiers
 * `name_suggest`: Quick and simple autocomplete lookup service
 * `name_usage`: Lookup details for specific names in all taxonomies in GBIF
 * `name_lookup`: Lookup names in all taxonomies in GBIF
@@ -17,6 +18,7 @@ will give back as a first result the correct name
 
 from .name_suggest import name_suggest
 from .name_backbone import name_backbone
+from .name_backbone_batch import name_backbone_batch
 from .name_lookup import name_lookup
 from .name_usage import name_usage
 from .gbif_to_col import gbif_to_col
